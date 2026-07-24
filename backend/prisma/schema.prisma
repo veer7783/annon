@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(uuid())
+  sessionId   String   @unique @map("session_id") @db.VarChar(64)
+  displayName String?  @map("display_name") @db.VarChar(32)
+  country     String?  @db.VarChar(8)
+  language    String   @default("en") @db.VarChar(8)
+  interests   String?  @db.Text
+  ipHash      String?  @map("ip_hash") @db.VarChar(64)
+  isBanned    Boolean  @default(false) @map("is_banned")
+  banReason   String?  @map("ban_reason") @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  chatsAsUser1 Chat[]    @relation("User1Chats")
+  chatsAsUser2 Chat[]    @relation("User2Chats")
+  messages     Message[]
+  reportsMade  Report[]  @relation("Reporter")
+  reportsGot   Report[]  @relation("Reported")
+
+  @@index([ipHash])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Chat {
+  id        String    @id @default(uuid())
+  user1Id   String    @map("user_1")
+  user2Id   String    @map("user_2")
+  interests String?   @db.VarChar(255)
+  startedAt DateTime  @default(now()) @map("started_at")
+  endedAt   DateTime? @map("ended_at")
+
+  user1    User      @relation("User1Chats", fields: [user1Id], references: [id])
+  user2    User      @relation("User2Chats", fields: [user2Id], references: [id])
+  messages Message[]
+
+  @@index([startedAt])
+  @@index([endedAt])
+  @@map("chats")
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  chatId    String   @map("chat_id")
+  senderId  String   @map("sender_id")
+  content   String   @db.Text @map("message")
+  msgType   String   @default("text") @map("msg_type") @db.VarChar(16)
+  mediaUrl  String?  @map("media_url") @db.VarChar(512)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  chat   Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id])
+
+  @@index([chatId, createdAt])
+  @@map("messages")
+}
+
+model Report {
+  id         String   @id @default(uuid())
+  reporterId String   @map("reporter_id")
+  reportedId String   @map("reported_id")
+  chatId     String?  @map("chat_id") @db.VarChar(36)
+  reason     String   @db.VarChar(255)
+  details    String?  @db.Text
+  status     String   @default("pending") @db.VarChar(32)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  reporter User @relation("Reporter", fields: [reporterId], references: [id])
+  reported User @relation("Reported", fields: [reportedId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("reports")
+}
+
+model BannedIp {
+  id        String   @id @default(uuid())
+  ipHash    String   @unique @map("ip_hash") @db.VarChar(64)
+  reason    String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("banned_ips")
+}
+
+model DailyStat {
+  id           String   @id @default(uuid())
+  date         DateTime @unique @db.Date
+  totalUsers   Int      @default(0) @map("total_users")
+  totalChats   Int      @default(0) @map("total_chats")
+  totalMessages Int     @default(0) @map("total_messages")
+  peakOnline   Int      @default(0) @map("peak_online")
+  avgDurationSec Int    @default(0) @map("avg_duration_sec")
+
+  @@map("daily_stats")
+}
